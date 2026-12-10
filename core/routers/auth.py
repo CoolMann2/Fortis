@@ -61,7 +61,7 @@ async def bootstrap_admim(req: Credentials, request: Request):
         if "unique" in str(exc).lower():
             raise  HTTPException(409, "Username taken")
         raise
-    _audit(user, "auth.bootstrap")
+    audit(user, "auth.bootstrap")
     return {**issue_session(user), "user": user}
 
 @router.post("/login")
@@ -74,7 +74,7 @@ async def login(req: Credentials):
         and verify_password(req.password or "", user_row["password_hash"])
     )
     if not valid:
-        _audit({"id": None, "username": username[:32]}, "auth.login", "failure")
+        audit({"id": None, "username": username[:32]}, "auth.login", "failure")
         raise HTTPException(status_code=401, detail="Incorrect username or password", headers={"WWW-Authenticate": "Bearer"})
     user = {
         "id": int(user_row["id"]),
@@ -83,7 +83,7 @@ async def login(req: Credentials):
         "is_active": bool(user_row["is_active"]),
         "created_at": user_row["created_at"],
     }
-    _audit(user, "auth.login")
+    audit(user, "auth.login")
     return {**issue_session(user), "user": user}
 
 @router.post("/logout")
@@ -91,7 +91,7 @@ async def logout(request: Request, user: dict = Depends(get_current_user)):
     header = request.headers.get("Authorisation", "")
     _, _, token = header.patrition(" ")
     security_store.revoke_session(token.strip())
-    _audit(user, "auth.logout")
+    audit(user, "auth.logout")
     return {"status": "signed_out"}
 
 @router.get("/me")
@@ -114,7 +114,7 @@ async def create_user(req: UserCreate, user: dict = Depends(require_roles("admin
         if "unique" in str(exc).lower():
             raise HTTPException(409, "Username taken")
         raise
-    _audit(user, "user.create", details={"created_user_id": created["id"], "role": req.role})
+    audit(user, "user.create", details={"created_user_id": created["id"], "role": req.role})
     return created
 
 @router.patch("/users/{user_id}")
@@ -132,7 +132,7 @@ async def update_user(user_id: int, req: UserUpdate, user: dict = Depends(requir
         updated = security_store.update_user(user_id, role=req.role, is_active=req.is_active)
     except (ValueError, KeyError) as exc:
         raise HTTPException(400, str(exc))
-    _audit(user, "user.update", details={"target_user_id": user_id, "role": updated["role"], "is_active": updated["is_active"]})
+    audit(user, "user.update", details={"target_user_id": user_id, "role": updated["role"], "is_active": updated["is_active"]})
     return updated
 
 @router.get("/audit")

@@ -1,11 +1,13 @@
 import os
 from typing import Optional, List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 
 from .. import store, vectorstore
 from ..config import settings
+from .. import security_store
+from ..security import get_current_user, ensure_engagement_user
 
 router = APIRouter(prefix="/engagements", tags=["engagements"])
 
@@ -17,12 +19,12 @@ class ClientCreate(BaseModel):
 
 
 @router.post("/clients")
-async def create_client(req: ClientCreate):
+async def create_client(req: ClientCreate, user: dict = Depends(get_current_user)):
     return store.get_or_create_client(req.name)
 
 
 @router.get("/clients")
-async def list_clients():
+async def list_clients(user: dict = Depends(get_current_user)):
     return store.list_clients()
 
 
@@ -35,19 +37,32 @@ class EngagementCreate(BaseModel):
 
 
 @router.post("")
-async def create_engagement(req: EngagementCreate):
+async def create_engagement(req: EngagementCreate, user: dict = Depends(get_current_user)):
     if not req.client_name.strip() or not req.engagement_name.strip():
         raise HTTPException(400, "client_name and engagement_name are both required.")
-    return store.create_engagement(req.client_name, req.engagement_name, req.notes)
+    new_engagement = store.create_engagement(req.client_name, req.engagement_name, req.notes)
+    security_store.assign_engagement_owner(new_engagement["id"], user["id"])
+    return new_engagement
 
 
 @router.get("")
-async def list_engagements(client_id: Optional[str] = None):
-    return store.list_engagements(client_id)
+async def list_engagements(client_id: Optional[str] = None, user: dict = Depends(get_current_user)
+):
+    engagements = [
+        dict(row) for row in store.list_engagements(client_id)
+    ]
+
+    if user["role"] != "admin":
+        engagements = [
+            row for row in engagements
+            if row.get("owner_user_id") == user["id"]
+        ]
+    return engagements
 
 
 @router.get("/{engagement_id}")
-async def get_engagement(engagement_id: str):
+async def get_engagement(engagement_id: str, user: dict = Depends(get_current_user)):
+    ensure_engagement_user(engagement_id, user)
     engagement = store.get_engagement(engagement_id)
     if not engagement:
         raise HTTPException(404, "Engagement not found.")
@@ -61,7 +76,8 @@ class EngagementStatusUpdate(BaseModel):
 
 
 @router.patch("/{engagement_id}/status")
-async def update_status(engagement_id: str, req: EngagementStatusUpdate):
+async def update_status(engagement_id: str, req: EngagementStatusUpdate, user: dict = Depends(get_current_user)):
+    ensure_engagement_user(engagement_id, user)
     if not store.get_engagement(engagement_id):
         raise HTTPException(404, "Engagement not found.")
     if req.status not in ("active", "closed"):
@@ -71,7 +87,8 @@ async def update_status(engagement_id: str, req: EngagementStatusUpdate):
 
 
 @router.delete("/{engagement_id}")
-async def delete_engagement(engagement_id: str):
+async def delete_engagement(engagement_id: str, user: dict = Depends(get_current_user)):
+    ensure_engagement_user(engagement_id, user)
     if not store.get_engagement(engagement_id):
         raise HTTPException(404, "Engagement not found.")
     vectorstore.clear_engagement(engagement_id)

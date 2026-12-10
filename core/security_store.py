@@ -122,7 +122,8 @@ def create_first_admin(username: str, password_hash: str) -> Dict[str, Any]:
         now = _now()
 
         cur = conn.execute(
-            "INSERT INTO fortis_users(username,password,_hash,role,is_active,created_at,updated_at) "
+            "INSERT INTO fortis_users "
+            "(username,password_hash,role,is_active,created_at,updated_at) "
             "VALUES(?,?,'admin',1,?,?)",
             (username.strip(), password_hash, now, now),
         )
@@ -251,7 +252,7 @@ def record_audit(
     with _connect() as conn:
         conn.execute(
             "INSERT INTO fortis_audit_events "
-            "(user_id, username_snapshot,action,target_type_target_id,outcome,details_json,created_at) "
+            "(user_id, username_snapshot, action, target_type, target_id, outcome, details_json, created_at) "
             "VALUES(?,?,?,?,?,?,?,?)",
             (user_id, username, action[:80], target_type, str(target_id)[:180] if target_id else None,
             outcome[:32], safe_details, _now()),

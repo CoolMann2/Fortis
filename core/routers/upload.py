@@ -2,11 +2,12 @@ import os
 import re
 import uuid
 
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Depends
 
 from ..config import settings
 from ..ingestion import extract_text, chunk_text_enriched
 from .. import vectorstore, store
+from ..security import get_current_user, ensure_engagement_user
 
 router = APIRouter(prefix="/upload", tags=["upload"])
 
@@ -34,7 +35,9 @@ def _safe_disk_filename(name: str) -> str:
 async def upload_file(
     file: UploadFile = File(...),
     engagement_id: str = Form(...),
+    user: dict = Depends(get_current_user)
 ):
+    ensure_engagement_user(engagement_id, user)
     if not store.get_engagement(engagement_id):
         raise HTTPException(404, f"Engagement '{store.clean(engagement_id)}' not found. Create or select one first.")
 
@@ -71,13 +74,15 @@ async def upload_file(
 
 
 @router.get("/engagement/{engagement_id}/files")
-async def engagement_files(engagement_id: str):
+async def engagement_files(engagement_id: str, user: dict = Depends(get_current_user)):
+    ensure_engagement_user(engagement_id, user)
     return {"engagement_id": engagement_id, "files": vectorstore.list_engagement_files(engagement_id)}
 
 
 @router.delete("/engagement/{engagement_id}")
-async def clear_engagement_documents(engagement_id: str):
+async def clear_engagement_documents(engagement_id: str, user: dict = Depends(get_current_user)):
     """Clears uploaded documents/vectors for an engagement without deleting the
     engagement record itself (client history, past reports stay intact)."""
+    ensure_engagement_user(engagement_id, user)
     vectorstore.clear_engagement(engagement_id)
     return {"engagement_id": engagement_id, "status": "documents_cleared"}

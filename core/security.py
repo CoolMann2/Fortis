@@ -26,9 +26,7 @@ def password_hash(password: str, *, iterations: int = PASSWORD_HASH_ITERATIONS) 
         iterations
     )
 
-    encode = lambda value: (
-        base64.urlsafe_b64decode(value).decode("ascii").rstrip("=")
-    )
+    encode = lambda value: ( base64.urlsafe_b64encode(value).decode("ascii").rstrip("="))
 
     return f"pbkdf2_sha256${iterations}${encode(salt)}${encode(digest)}"
 
