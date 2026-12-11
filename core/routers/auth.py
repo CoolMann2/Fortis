@@ -88,8 +88,8 @@ async def login(req: Credentials):
 
 @router.post("/logout")
 async def logout(request: Request, user: dict = Depends(get_current_user)):
-    header = request.headers.get("Authorisation", "")
-    _, _, token = header.patrition(" ")
+    header = request.headers.get("Authorization", "")
+    _, _, token = header.partition(" ")
     security_store.revoke_session(token.strip())
     audit(user, "auth.logout")
     return {"status": "signed_out"}

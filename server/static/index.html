@@ -24,6 +24,90 @@ body {
   font-family: var(--font-body);
   background: var(--bg); color: var(--text); display: flex; overflow: hidden;
 }
+
+/* ---------- authentication screen ---------- */
+body.auth-required > nav,
+body.auth-required > main {
+  visibility: hidden;
+}
+
+#auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--bg);
+}
+
+#auth-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 30px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0,0,0,.4);
+}
+
+#auth-card .auth-logo {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  border-radius: 12px;
+}
+
+#auth-card h2 {
+  text-align: center;
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+
+#auth-card .auth-subtitle {
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+  margin-bottom: 24px;
+}
+
+#auth-card label {
+  display: block;
+  font-size: 13px;
+  margin: 14px 0 6px;
+}
+
+#auth-card input {
+  width: 100%;
+  padding: 11px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+#auth-card input:focus {
+  outline: 2px solid var(--accent2);
+  outline-offset: 1px;
+}
+
+#auth-submit {
+  width: 100%;
+  margin-top: 22px;
+  padding: 11px;
+}
+
+#auth-error {
+  display: none;
+  margin-top: 14px;
+  color: var(--err);
+  font-size: 13px;
+  text-align: center;
+}
+
 /* ---------- sidebar ---------- */
 #sidebar {
   width: var(--sidebar-width); min-width: var(--sidebar-width); background: var(--bg2); border-right: 1px solid var(--border);
@@ -197,7 +281,42 @@ dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18
 ::-webkit-scrollbar-track { background: transparent; }
 </style>
 </head>
-<body>
+<body class="auth-required"></body>
+
+<div id="auth-overlay">
+  <div id="auth-card">
+    <img src="/ui/logo.png" alt="Fortis" class="auth-logo">
+
+    <h2>Welcome back</h2>
+    <p class="auth-subtitle">Sign in to access Fortis.</p>
+
+    <form id="auth-form">
+      <label for="auth-username">Username</label>
+      <input
+        id="auth-username"
+        name="username"
+        type="text"
+        autocomplete="username"
+        required
+      >
+
+      <label for="auth-password">Password</label>
+      <input
+        id="auth-password"
+        name="password"
+        type="password"
+        autocomplete="current-password"
+        required
+      >
+
+      <button id="auth-submit" class="primary" type="submit">
+        Sign in
+      </button>
+
+      <div id="auth-error" role="alert"></div>
+    </form>
+  </div>
+</div>
 
 <nav id="sidebar">
   <header>
@@ -316,10 +435,114 @@ dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18
 <input type="file" id="file-input" multiple style="display:none">
 
 <script>
+
 const $ = (id) => document.getElementById(id);
-const api = (path, opts) => fetch(path, opts).then(async r => {
-  if (!r.ok) throw new Error((await r.text().catch(() => '')) || r.statusText);
-  return r.json();
+
+let authToken = sessionStorage.getItem('fortis_token') || null;
+let currentUser = null;
+
+function showLogin(message = '') {
+  document.body.classList.add('auth-required');
+  $('auth-overlay').style.display = 'flex';
+  $('auth-error').textContent = message;
+  $('auth-error').style.display = message ? 'block' : 'none';
+}
+
+function hideLogin() {
+  $('auth-overlay').style.display = 'none';
+  document.body.classList.remove('auth-required');
+}
+
+async function login(username, password) {
+  const response = await fetch('/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.detail || 'Login failed');
+  }
+
+  authToken = result.access_token;
+  currentUser = result.user;
+
+  sessionStorage.setItem('fortis_token', authToken);
+
+  hideLogin();
+
+  return result.user;
+}
+
+async function logout() {
+  if (authToken) {
+    try {
+      await fetch('/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+    } catch (error) {
+      console.warn('Logout request failed:', error);
+    }
+  }
+
+  authToken = null;
+  currentUser = null;
+  sessionStorage.removeItem('fortis_token');
+  showLogin();
+}
+
+const api = (path, opts = {}) => {
+  const headers = {
+    ...(opts.headers || {}),
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
+  };
+
+  return fetch(path, { ...opts, headers }).then(async r => {
+    if (r.status === 401) {
+      authToken = null;
+      currentUser = null;
+      sessionStorage.removeItem('fortis_token');
+      showLogin('Your session has expired. Please sign in again.');
+      throw new Error('Authentication required');
+    }
+
+    if (!r.ok) {
+      throw new Error((await r.text().catch(() => '')) || r.statusText);
+    }
+
+    return r.json();
+  });
+};
+
+$('auth-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  const button = $('auth-submit');
+  button.disabled = true;
+  button.textContent = 'Signing in...';
+
+  try {
+    await login(
+      $('auth-username').value.trim(),
+      $('auth-password').value
+    );
+
+    $('auth-password').value = '';
+
+    await loadEngagements();
+    refreshHealth();
+    refreshHardwareInfo();
+    updateComposerState();
+
+  } catch (error) {
+    showLogin(error.message || 'Unable to sign in.');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Sign in';
+  }
 });
 
 let engagements = [];
@@ -620,10 +843,29 @@ async function send() {
 
   try {
     const resp = await fetch('/chat/stream', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ engagement_id: activeId, message: text, history, role: currentRole }),
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
+      },
+      body: JSON.stringify({
+        engagement_id: activeId,
+        message: text,
+        history,
+        role: currentRole
+      }),
     });
+
+    if (resp.status === 401) {
+      authToken = null;
+      currentUser = null;
+      sessionStorage.removeItem('fortis_token');
+      showLogin('Your session has expired. Please sign in again.');
+      throw new Error('Authentication required');
+    }
+
     if (!resp.ok) throw new Error(await resp.text());
+
     if (!resp.body) throw new Error('No response body');
     const reader = resp.body.getReader();
     const dec = new TextDecoder();
@@ -652,7 +894,7 @@ async function send() {
         a.addEventListener('click', (ev) => {
           ev.preventDefault();
           fetch('/api/open-external', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', headers: {'Content-Type': 'application/json', ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})},
             body: JSON.stringify({ url: location.origin + a.getAttribute('href') }),
           }).catch(() => { location.href = a.getAttribute('href'); });
         });
@@ -982,15 +1224,15 @@ function startReportProgressPoll() {
   pollReportProgress(rpPollGen);
 }
 
+
 function pollReportProgress(gen) {
-  fetch('/api/report/progress').then(async (r) => {
-    if (!r.ok) throw new Error('http ' + r.status);
-    return r.json();
-  }).then((p) => showReportProgress(p, gen)).catch(() => {
-    if (gen !== rpPollGen) return;
-    rpPollGen++;
-    $('report-progress').style.display = 'none';
-  });
+  api('/api/report/progress')
+    .then((p) => showReportProgress(p, gen))
+    .catch(() => {
+      if (gen !== rpPollGen) return;
+      rpPollGen++;
+      $('report-progress').style.display = 'none';
+    });
 }
 
 function showReportProgress(p, gen) {
@@ -1057,17 +1299,40 @@ input.addEventListener('input', () => {
 $('btn-send').onclick = send;
 
 /* startup */
-document.addEventListener('DOMContentLoaded', () => {
+
+document.addEventListener('DOMContentLoaded', async () => {
   $('role-select').value = currentRole;
+
   $('role-select').onchange = () => {
     currentRole = $('role-select').value;
     localStorage.setItem('fortis_role', currentRole);
   };
-  loadEngagements();
-  refreshHealth();
-  refreshHardwareInfo();
+
+  showLogin();
+
+  if (!authToken) {
+    updateComposerState();
+    return;
+  }
+
+  try {
+    currentUser = await api('/auth/me');
+    hideLogin();
+
+    await loadEngagements();
+    refreshHealth();
+    refreshHardwareInfo();
+
+  } catch (error) {
+    authToken = null;
+    currentUser = null;
+    sessionStorage.removeItem('fortis_token');
+    showLogin('Please sign in again.');
+  }
+
   updateComposerState();
 });
+
 </script>
 </body>
 </html>
