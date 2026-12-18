@@ -14,13 +14,14 @@ import sys
 import threading
 import webbrowser
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from core.config import settings
 from core.main import app as core_app  # FastAPI app with all core routers
+from core.security import get_current_user, require_roles, ensure_engagement_user
 import engine
 import engine.llama_engine
 import engine.model_manager as model_manager
@@ -52,7 +53,7 @@ async def command(req: CommandRequest):
 # ---- model management ---------------------------------------------------------
 
 @api.get("/model/status")
-async def model_status():
+async def model_status(user: dict = Depends(get_current_user)):
     hw = detect()
     warning = await engine.check_model_available()
     hardware_info = engine.llama_engine.hardware_status(hw)
@@ -74,7 +75,7 @@ class TierRequest(BaseModel):
 
 
 @api.post("/model/download/{tier}")
-async def model_download(tier: str):
+async def model_download(tier: str, user: dict = Depends(require_roles("admin")), ):
     if tier not in model_manager.TIERS:
         raise HTTPException(400, f"Unknown tier '{tier}'")
     # already downloaded? just select it
@@ -97,7 +98,7 @@ def _download_worker(tier: str):
 
 
 @api.get("/model/download/progress")
-async def model_download_progress():
+async def model_download_progress(user: dict = Depends(get_current_user)):
     return model_manager.download_progress()
 
 
@@ -113,7 +114,7 @@ class SelectRequest(BaseModel):
 
 
 @api.post("/model/select")
-async def model_select(req: SelectRequest):
+async def model_select(req: SelectRequest, user: dict = Depends(require_roles("admin")), ):
     if req.tier:
         for m in model_manager.list_local_models():
             name_lower = m["name"].lower()
@@ -143,8 +144,11 @@ async def model_select(req: SelectRequest):
 # ---- reports -------------------------------------------------------------------
 
 @api.post("/report/save")
-async def report_save(req: dict):
+async def report_save(req: dict, user: dict = Depends(get_current_user), ):
     engagement_id = req.get("engagement_id", "")
+    if not engagement_id:
+        raise HTTPException(400, "Engagement ID is mandatory.")
+    ensure_engagement_user(engagement_id, user)
     fmt = req.get("format", "docx")
     focus = req.get("focus_instructions", "")
     allow_stub = bool(req.get("allow_stub", False))

@@ -680,7 +680,7 @@ async function loadEngagements() {
   try {
     engagements = await api('/engagements');
     try {
-      const act = await api('/engagements/active/local');
+      const act = await api('/engagements/active/' + encodeURIComponent(currentUser.id));
       activeId = act.id;
     } catch { activeId = null; }
     renderEngagements();
@@ -740,7 +740,7 @@ async function activateEngagement(id) {
   try {
     await api('/engagements/active', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: 'local', engagement_id: id }),
+      body: JSON.stringify({ engagement_id: id }),
     });
     activeId = id;
     renderEngagements();
@@ -946,7 +946,7 @@ $('del-eng-confirm').onclick = async () => {
   try {
     await api('/engagements/' + id, { method: 'DELETE' });
     if (wasActive) {
-      try { await api('/engagements/active/local', { method: 'DELETE' }); } catch {}
+      try { await api('/engagements/active/' + encodeURIComponent(currentUser.id), { method: 'DELETE' }); } catch {}
       activeId = null;
       restoreEmptyState();
       history = [];

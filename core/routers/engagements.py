@@ -99,27 +99,35 @@ async def delete_engagement(engagement_id: str, user: dict = Depends(get_current
 # ---- Active engagement per user --------------------------------------------
 
 class ActiveEngagementSet(BaseModel):
-    user_id: str
     engagement_id: str
 
 
 @router.post("/active")
-async def set_active_engagement(req: ActiveEngagementSet):
-    if not store.get_engagement(req.engagement_id):
-        raise HTTPException(404, "Engagement not found.")
-    store.set_active_engagement(req.user_id, req.engagement_id)
-    return store.get_active_engagement(req.user_id)
+async def set_active_engagement(req: ActiveEngagementSet, user: dict = Depends(get_current_user) ):
+    ensure_engagement_user(req.engagement_id, user)
+    user_key = str(user["id"])
+    store.set_active_engagement(user_key, req.engagement_id)
+    return store.get_active_engagement(user_key)
 
 
 @router.get("/active/{user_id}")
-async def get_active_engagement(user_id: str):
-    engagement = store.get_active_engagement(user_id)
+async def get_active_engagement(user_id: str, user: dict = Depends(get_current_user), ):
+    if user_id != str(user["id"]):
+        raise HTTPException(404, "No active engagement found.")
+
+    engagement = store.get_active_engagement(str(user["id"]))
     if not engagement:
-        raise HTTPException(404, "No active engagement set for this user.")
+        raise HTTPException(404, "No active engagement for this user")
+    ensure_engagement_user(engagement["id"], user)
     return engagement
 
 
 @router.delete("/active/{user_id}")
-async def clear_active_engagement(user_id: str):
-    store.clear_active_engagement(user_id)
+async def clear_active_engagement(user_id: str, user: dict = Depends(get_current_user),
+):
+
+    if user_id != str(user["id"]):
+        raise HTTPException(404, "Active engagement couldn't be located")
+
+    store.clear_active_engagement(str(user["id"]))
     return {"user_id": user_id, "status": "cleared"}
