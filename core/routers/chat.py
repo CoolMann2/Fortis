@@ -1,6 +1,6 @@
 from typing import List, Dict, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -12,6 +12,8 @@ from ..rag import ROLE_PRESETS
 from ..structured import FORMAT_INSTRUCTIONS, REPAIR_INSTRUCTIONS, detect_structured_output_request, reply_has_valid_diagram, is_valid_gfm_table
 from .report import generate_report_result
 from engine import chat, chat_stream
+from ..security import get_current_user, ensure_engagement_user
+from .. import security_store
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -56,7 +58,8 @@ async def run_structured_turn(engagement_id: str, message: str, history, intent:
 
 
 @router.post("")
-async def chat_endpoint(req: ChatRequest):
+async def chat_endpoint(req: ChatRequest, user: dict = Depends(get_current_user)):
+    ensure_engagement_user(req.engagement_id,user)
     _require_engagement(req.engagement_id)
     req.message = store.clean(req.message)
     if req.history:
@@ -88,7 +91,8 @@ async def chat_endpoint(req: ChatRequest):
 
 
 @router.post("/stream")
-async def chat_stream_endpoint(req: ChatRequest):
+async def chat_stream_endpoint(req: ChatRequest, user: dict = Depends(get_current_user)):
+    ensure_engagement_user(req.engagement_id, user)
     _require_engagement(req.engagement_id)
     req.message = store.clean(req.message)
     if req.history:
@@ -132,7 +136,8 @@ async def chat_stream_endpoint(req: ChatRequest):
 
 
 @router.get("/history/{engagement_id}")
-async def chat_history(engagement_id: str, limit: int = 500):
+async def chat_history(engagement_id: str, limit: int = 500, user: dict = Depends(get_current_user)):
+    ensure_engagement_user(engagement_id, user)
     _require_engagement(engagement_id)
     try:
         turns = store.get_chat_history(engagement_id, limit=limit)
@@ -142,7 +147,8 @@ async def chat_history(engagement_id: str, limit: int = 500):
 
 
 @router.delete("/history/{engagement_id}")
-async def chat_history_clear(engagement_id: str, confirm: bool = False):
+async def chat_history_clear(engagement_id: str, confirm: bool = False, user: dict = Depends(get_current_user)):
+    ensure_engagement_user(engagement_id, user)
     _require_engagement(engagement_id)
     if not confirm:
         raise HTTPException(400, "Pass confirm=true to delete chat history for this engagement.")

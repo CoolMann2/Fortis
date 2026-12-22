@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261127191522
+Username: TANK\alexn
+RunAs User: TANK\alexn
+Configuration Name: 
+Machine: TANK (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+Process ID: 33760
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcript started, output file is setup-log.txt
+PS C:\Users\alexn\Documents\Uni Documents\Year 3\Security Operations (COMP3010)\Coursework\CW2\Fortis> powershell -ExecutionPolicy Bypass -File setup.ps1
+
+PS C:\Users\alexn\Documents\Uni Documents\Year 3\Security Operations (COMP3010)\Coursework\CW2\Fortis> Select-String -Path setup.ps1 -Pattern "venvPy"
+
+setup.ps1:43:$venvPy = ".\.venv\Scripts\python.exe"
+setup.ps1:46:$probe = Invoke-Native { & $venvPy -c "import fastapi, chromadb, fitz, docx, pptx, openpyxl, reportlab, huggingface_hub,
+uvicorn, multipart, rank_bm25, matplotlib, webview, pytest" 2>$null }
+setup.ps1:49:    & $venvPy -m pip install --disable-pip-version-check -r requirements-dev.txt
+setup.ps1:59:$haveLlama = Invoke-Native { & $venvPy -c "import llama_cpp" 2>$null }
+setup.ps1:71:        Invoke-Native { & $venvPy -c "import llama_cpp" 2>$null } | Out-Null
+setup.ps1:75:    if (Test-Path "$venvPy") {
+setup.ps1:76:        & $venvPy -m pip uninstall --disable-pip-version-check --yes llama_cpp_python 2>$null | Out-Null
+setup.ps1:82:        & $venvPy -m pip install --disable-pip-version-check --quiet --only-binary :all: llama-cpp-python --extra-index-url
+https://abetlen.github.io/llama-cpp-python/whl/cu124
+setup.ps1:89:            & $venvPy -m pip uninstall --disable-pip-version-check --yes llama_cpp_python 2>$null | Out-Null
+setup.ps1:95:        & $venvPy -m pip install --disable-pip-version-check --quiet --only-binary :all: llama-cpp-python --extra-index-url
+https://abetlen.github.io/llama-cpp-python/whl/cpu
+setup.ps1:101:            & $venvPy -m pip uninstall --disable-pip-version-check --yes llama_cpp_python 2>$null | Out-Null
+setup.ps1:117:            & $venvPy -m pip install --disable-pip-version-check --quiet llama-cpp-python
+setup.ps1:140:Invoke-Native { & $venvPy -m pytest desktop\tests\ -q --no-header 2>&1 } | Select-Object -Last 15
+setup.ps1:153:& $venvPy desktop\app.py
+
+
+PS C:\Users\alexn\Documents\Uni Documents\Year 3\Security Operations (COMP3010)\Coursework\CW2\Fortis> .\.venv\Scripts\python.exe -c "import llama_cpp; print(llama_cpp.__version__)"
+
+PS C:\Users\alexn\Documents\Uni Documents\Year 3\Security Operations (COMP3010)\Coursework\CW2\Fortis> .\.venv\Scripts\python.exe -m pip install --only-binary :all: llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+
+PS C:\Users\alexn\Documents\Uni Documents\Year 3\Security Operations (COMP3010)\Coursework\CW2\Fortis> Start-Transcript -Path setup-log.txt
+**********************
+Windows PowerShell transcript end
+End time: 20261127192101
+**********************

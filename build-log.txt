@@ -1,0 +1,117 @@
+Using pip 26.3 from C:\Users\alexn\Documents\Uni Documents\Year 3\Security Operations (COMP3010)\Coursework\CW2\Fortis\.venv\Lib\site-packages\pip (python 3.13)
+Collecting llama-cpp-python
+  Downloading llama_cpp_python-0.3.38.tar.gz (79.4 MB)
+     ---------------------------------------- 79.4/79.4 MB 97.6 MB/s  0:00:00
+  Installing build dependencies: started
+  Running command installing build dependencies for llama-cpp-python
+  Using pip 26.3 from C:\Users\alexn\Documents\Uni Documents\Year 3\Security Operations (COMP3010)\Coursework\CW2\Fortis\.venv\Lib\site-packages\pip (python 3.13)
+  Collecting scikit-build-core>=0.9.2 (from scikit-build-core[pyproject]>=0.9.2)
+    Obtaining dependency information for scikit-build-core>=0.9.2 from https://files.pythonhosted.org/packages/cb/8e/f13e5d7dc75fc979464d5bcc1bc762b07133df3d09d667c34727dfd8b0e8/scikit_build_core-1.1.2-py3-none-any.whl.metadata
+    Using cached scikit_build_core-1.1.2-py3-none-any.whl.metadata (19 kB)
+  Collecting packaging>=23.2 (from scikit-build-core>=0.9.2->scikit-build-core[pyproject]>=0.9.2)
+    Obtaining dependency information for packaging>=23.2 from https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl.metadata
+    Using cached packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+  Collecting pathspec>=0.12.0 (from scikit-build-core>=0.9.2->scikit-build-core[pyproject]>=0.9.2)
+    Obtaining dependency information for pathspec>=0.12.0 from https://files.pythonhosted.org/packages/f1/d9/7fb5aa316bc299258e68c73ba3bddbc499654a07f151cba08f6153988714/pathspec-1.1.1-py3-none-any.whl.metadata
+    Using cached pathspec-1.1.1-py3-none-any.whl.metadata (14 kB)
+  WARNING: scikit-build-core 1.1.2 does not provide the extra 'pyproject'
+  Using cached scikit_build_core-1.1.2-py3-none-any.whl (295 kB)
+  Using cached packaging-26.4-py3-none-any.whl (140 kB)
+  Using cached pathspec-1.1.1-py3-none-any.whl (57 kB)
+  Installing collected packages: pathspec, packaging, scikit-build-core
+    Creating C:\Users\alexn\AppData\Local\Temp\pip-build-env-xiri_r4w\overlay\Scripts
+
+  Successfully installed packaging-26.4 pathspec-1.1.1 scikit-build-core-1.1.2
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Running command Getting requirements to build wheel
+  Getting requirements to build wheel: finished with status 'done'
+  Installing backend dependencies: started
+  Running command installing backend dependencies for llama-cpp-python
+  Using pip 26.3 from C:\Users\alexn\Documents\Uni Documents\Year 3\Security Operations (COMP3010)\Coursework\CW2\Fortis\.venv\Lib\site-packages\pip (python 3.13)
+  Collecting cmake>=3.21
+    Obtaining dependency information for cmake>=3.21 from https://files.pythonhosted.org/packages/bc/75/6f8c13be92f0d2a272d800114227c7584f2a39171292eabc9073841a40a9/cmake-4.4.5-py3-none-win_amd64.whl.metadata
+    Using cached cmake-4.4.5-py3-none-win_amd64.whl.metadata (7.0 kB)
+  Using cached cmake-4.4.5-py3-none-win_amd64.whl (42.3 MB)
+  Installing collected packages: cmake
+    Creating C:\Users\alexn\AppData\Local\Temp\pip-build-env-xiri_r4w\normal\Scripts
+  Successfully installed cmake-4.4.5
+  Installing backend dependencies: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Running command Preparing metadata (pyproject.toml)
+  *** scikit-build-core 1.1.2 using CMake 4.4.5 (metadata_wheel)
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting typing-extensions>=4.5.0 (from llama-cpp-python)
+  Obtaining dependency information for typing-extensions>=4.5.0 from https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl.metadata
+  Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+  Link requires a different Python (3.13.17 not in: '>=3.7,<3.11'): https://files.pythonhosted.org/packages/3a/be/650f9c091ef71cb01d735775d554e068752d3ff63d7943b26316dc401749/numpy-1.21.2.zip (from https://pypi.org/simple/numpy/) (requires-python:>=3.7,<3.11)
+  Link requires a different Python (3.13.17 not in: '>=3.7,<3.11'): https://files.pythonhosted.org/packages/5f/d6/ad58ded26556eaeaa8c971e08b6466f17c4ac4d786cd3d800e26ce59cc01/numpy-1.21.3.zip (from https://pypi.org/simple/numpy/) (requires-python:>=3.7,<3.11)
+  Link requires a different Python (3.13.17 not in: '>=3.7,<3.11'): https://files.pythonhosted.org/packages/fb/48/b0708ebd7718a8933f0d3937513ef8ef2f4f04529f1f66ca86d873043921/numpy-1.21.4.zip (from https://pypi.org/simple/numpy/) (requires-python:>=3.7,<3.11)
+  Link requires a different Python (3.13.17 not in: '>=3.7,<3.11'): https://files.pythonhosted.org/packages/c2/a8/a924a09492bdfee8c2ec3094d0a13f2799800b4fdc9c890738aeeb12c72e/numpy-1.21.5.zip (from https://pypi.org/simple/numpy/) (requires-python:>=3.7,<3.11)
+  Link requires a different Python (3.13.17 not in: '>=3.7,<3.11'): https://files.pythonhosted.org/packages/45/b7/de7b8e67f2232c26af57c205aaad29fe17754f793404f59c8a730c7a191a/numpy-1.21.6.zip (from https://pypi.org/simple/numpy/) (requires-python:>=3.7,<3.11)
+  Link requires a different Python (3.13.17 not in: '<3.13,>=3.9'): https://files.pythonhosted.org/packages/55/b3/b13bce39ba82b7398c06d10446f5ffd5c07db39b09bd37370dc720c7951c/numpy-1.26.0.tar.gz (from https://pypi.org/simple/numpy/) (requires-python:<3.13,>=3.9)
+  Link requires a different Python (3.13.17 not in: '<3.13,>=3.9'): https://files.pythonhosted.org/packages/78/23/f78fd8311e0f710fe1d065d50b92ce0057fe877b8ed7fd41b28ad6865bfc/numpy-1.26.1.tar.gz (from https://pypi.org/simple/numpy/) (requires-python:<3.13,>=3.9)
+Collecting numpy>=1.20.0 (from llama-cpp-python)
+  Obtaining dependency information for numpy>=1.20.0 from https://files.pythonhosted.org/packages/45/74/bb9161943fb65caf24e4bb04c788f5c7815e6cb78ac595e7f46781033c82/numpy-2.5.5-cp313-cp313-win_amd64.whl.metadata
+  Downloading numpy-2.5.5-cp313-cp313-win_amd64.whl.metadata (6.6 kB)
+Collecting diskcache>=5.6.1 (from llama-cpp-python)
+  Obtaining dependency information for diskcache>=5.6.1 from https://files.pythonhosted.org/packages/3f/27/4570e78fc0bf5ea0ca45eb1de3818a23787af9b390c0b0a0033a1b8236f9/diskcache-5.6.3-py3-none-any.whl.metadata
+  Downloading diskcache-5.6.3-py3-none-any.whl.metadata (20 kB)
+Collecting jinja2>=2.11.3 (from llama-cpp-python)
+  Obtaining dependency information for jinja2>=2.11.3 from https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl.metadata
+  Downloading jinja2-3.1.6-py3-none-any.whl.metadata (2.9 kB)
+Collecting MarkupSafe>=2.0 (from jinja2>=2.11.3->llama-cpp-python)
+  Obtaining dependency information for MarkupSafe>=2.0 from https://files.pythonhosted.org/packages/6f/36/163da64de88a13db79214ef75fa041be7fa13bdb42261cf5b7484de14bfb/markupsafe-3.0.4-cp313-cp313-win_amd64.whl.metadata
+  Downloading markupsafe-3.0.4-cp313-cp313-win_amd64.whl.metadata (2.8 kB)
+Downloading diskcache-5.6.3-py3-none-any.whl (45 kB)
+Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
+Downloading markupsafe-3.0.4-cp313-cp313-win_amd64.whl (14 kB)
+Downloading numpy-2.5.5-cp313-cp313-win_amd64.whl (12.6 MB)
+   ---------------------------------------- 12.6/12.6 MB 58.7 MB/s  0:00:00
+Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Building wheels for collected packages: llama-cpp-python
+  Building wheel for llama-cpp-python (pyproject.toml): started
+  Running command Building wheel for llama-cpp-python (pyproject.toml)
+  *** scikit-build-core 1.1.2 using CMake 4.4.5 (wheel)
+  *** Configuring CMake...
+  loading initial cache file C:\Users\alexn\AppData\Local\Temp\tmpw3xba55r\build\CMakeInit.txt
+  -- Building for: Ninja
+  -- The C compiler identification is unknown
+  -- The CXX compiler identification is unknown
+  CMake Error at CMakeLists.txt:3 (project):
+    No CMAKE_C_COMPILER could be found.
+
+    Tell CMake where to find the compiler by setting either the environment
+    variable "CC" or the CMake cache entry CMAKE_C_COMPILER to the full path to
+    the compiler, or to the compiler name if it is in the PATH.
+
+
+  CMake Error at CMakeLists.txt:3 (project):
+    No CMAKE_CXX_COMPILER could be found.
+
+    Tell CMake where to find the compiler by setting either the environment
+    variable "CXX" or the CMake cache entry CMAKE_CXX_COMPILER to the full path
+    to the compiler, or to the compiler name if it is in the PATH.
+
+
+  -- Configuring incomplete, errors occurred!
+
+  *** CMake configuration failed
+  error: subprocess-exited-with-error
+  
+  Building wheel for llama-cpp-python (pyproject.toml) did not run successfully.
+  exit code: 1
+  
+  No available output.
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+  full command: 'C:\Users\alexn\Documents\Uni Documents\Year 3\Security Operations (COMP3010)\Coursework\CW2\Fortis\.venv\Scripts\python.exe' 'C:\Users\alexn\Documents\Uni Documents\Year 3\Security Operations (COMP3010)\Coursework\CW2\Fortis\.venv\Lib\site-packages\pip\_vendor\pyproject_hooks\_in_process\_in_process.py' build_wheel 'C:\Users\alexn\AppData\Local\Temp\tmpnwwebkbp'
+  cwd: C:\Users\alexn\AppData\Local\Temp\pip-install-fr7soi26\llama-cpp-python_221e4b59ead94def9ef7a1a0eaadc2a0
+  Building wheel for llama-cpp-python (pyproject.toml): finished with status 'error'
+  ERROR: Failed building wheel for llama-cpp-python
+Failed to build llama-cpp-python
+error: failed-wheel-build-for-install
+
+Failed to build installable wheels for some pyproject.toml based projects
+
+llama-cpp-python

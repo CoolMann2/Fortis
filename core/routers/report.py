@@ -1,6 +1,6 @@
 import os
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -11,6 +11,7 @@ from ..analysis import generate_security_report
 from ..reports.docx_report import render_docx
 from ..reports.pptx_report import render_pptx
 from ..reports.pdf_report import render_pdf
+from ..security import get_current_user, ensure_engagement_user
 
 router = APIRouter(prefix="/report", tags=["report"])
 
@@ -89,9 +90,10 @@ async def generate_report_result(
 
 
 @router.post("/generate")
-async def generate_report(req: ReportRequest):
+async def generate_report(req: ReportRequest, user: dict = Depends(get_current_user)):
     # Router-level gate keeps this endpoint's own seam (and its 409 contract);
     # the builder call then runs with the gate satisfied.
+    ensure_engagement_user(req.engagement_id, user)
     _enforce_stub_gate(req.allow_stub)
     result = await generate_report_result(
         req.engagement_id,
@@ -106,7 +108,7 @@ async def generate_report(req: ReportRequest):
 
 
 @router.get("/download/{filename}")
-async def download_report(filename: str):
+async def download_report(filename: str, user: dict = Depends(get_current_user)):
     if ".." in filename or "/" in filename or "\\" in filename:
         raise HTTPException(400, "Invalid filename")
     path = os.path.join(settings.report_dir, filename)

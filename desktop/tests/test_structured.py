@@ -209,9 +209,15 @@ flowchart LR
         "id": "test-eng", "client_name": "Test", "name": "Test", "status": "active"
     })
     monkeypatch.setattr("server.orchestration.vectorstore.list_engagement_files", lambda eid: [])
-    
+    monkeypatch.setattr(
+        "server.orchestration.ensure_engagement_user",
+        lambda engagement_id, user: {
+            "id": engagement_id,
+            "owner_user_id": user["id"],
+        },
+    )
     orch = Orchestrator()
-    result = orch.chat_turn("draw a network diagram", history=[])
+    result = orch.chat_turn("draw a network diagram", user={"id": 1, "username": "testadmin", "role": "admin"}, history=[], )
     
     assert result["kind"] == "chat"
     assert canned_reply in result["text"]
@@ -219,6 +225,26 @@ flowchart LR
 
 def test_orchestrator_report_intent_takes_priority(monkeypatch):
     from server.orchestration import Orchestrator
+
+    async def fake_generate_report_result(engagement_id, fmt, focus_text):
+        return {
+            "title": "Test Report",
+            "format": fmt,
+            "findings": [],
+            "findings_count": 1,
+            "overall_risk_rating": "Medium",
+            "download_url": "/report/download/test.pdf",
+            "engagement": {
+                "client_name": "Test",
+                "engagement_name": "Test",
+            },
+        }
+
+    monkeypatch.setattr(
+        "server.orchestration.generate_report_result",
+        fake_generate_report_result,
+    )
+    
     
     def fake_generate_report_download(self, engagement_id, fmt, focus_text):
         return {
@@ -233,9 +259,16 @@ def test_orchestrator_report_intent_takes_priority(monkeypatch):
         "id": "test-eng", "client_name": "Test", "name": "Test", "status": "active"
     })
     monkeypatch.setattr("server.orchestration.vectorstore.list_engagement_files", lambda eid: [])
+    monkeypatch.setattr(
+        "server.orchestration.ensure_engagement_user",
+        lambda engagement_id, user: {
+            "id": engagement_id,
+            "owner_user_id": user["id"],
+        },
+    )
     
     orch = Orchestrator()
-    result = orch.chat_turn("generate a pdf report", history=[])
+    result = orch.chat_turn("generate a pdf report", user={"id": 1, "username": "testadmin", "role": "admin"}, history=[], )
     
     assert result["kind"] == "report"
 
@@ -252,9 +285,16 @@ def test_orchestrator_plain_message_takes_normal_chat(monkeypatch):
     })
     monkeypatch.setattr("server.orchestration.vectorstore.list_engagement_files", lambda eid: [])
     monkeypatch.setattr("server.orchestration.rag.build_chat_messages", lambda eid, msg, hist, role=None, retrieval_query=None: [{"role": "user", "content": msg}])
+    monkeypatch.setattr(
+        "server.orchestration.ensure_engagement_user",
+        lambda engagement_id, user: {
+            "id": engagement_id,
+        "owner_user_id": user["id"],
+        },
+    )
     
     orch = Orchestrator()
-    result = orch.chat_turn("what is XSS?", history=[])
+    result = orch.chat_turn("what is XSS?", user={"id": 1, "username": "testadmin", "role": "admin"}, history=[], )
     
     assert result["kind"] == "chat"
     assert "Normal chat response" in result["text"]

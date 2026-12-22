@@ -6,7 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from .frameworks import seed_all_frameworks, FRAMEWORK_NAMES
 from engine import check_model_available
 from .store import init_db
-from .routers import upload, chat, report, engagements
+from . import security_store
+from .routers import upload, chat, report, engagements, auth
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -24,12 +25,14 @@ app.include_router(engagements.router)
 app.include_router(upload.router)
 app.include_router(chat.router)
 app.include_router(report.router)
-
+app.include_router(auth.router)
 
 @app.on_event("startup")
 async def startup():
     logger.info("Initializing client/engagement database")
     init_db()
+    logger.info("Starting security database")
+    security_store.init_security_db()
     logger.info("Seeding framework reference corpus: %s", FRAMEWORK_NAMES)
     seed_all_frameworks()
     warning = await check_model_available()
