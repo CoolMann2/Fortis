@@ -55,7 +55,7 @@ def test_admin_can_create_user_and_audit_is_recorded(monkeypatch, tmp_path):
         }).json()
         headers = {"Authorization": f"Bearer {admin['access_token']}"}
         created = client.post("/auth/users", headers=headers, json={
-            "username": "analyseman", "password": "ahhpassword", "role": "analyst"
+            "username": "analyseman", "password": "bigshotbigshot3000", "role": "analyst"
         })
         assert created.status_code == 201, created.text
         assert created.json()["role"] == "analyst"

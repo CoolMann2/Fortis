@@ -84,10 +84,33 @@ def stub_llm(monkeypatch):
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    from core.config import settings
     from server.app import app as server_app
-
+    
+    monkeypatch.setattr(
+        settings, "db_path", str(tmp_path / "fortis-test.splite3")
+    )
+    
     with TestClient(server_app) as c:
+        bootstrap = c.post(
+            "auth/bootstrap",
+             json = {
+                "username": "testadmin",
+            "password": "fartslol1000"
+            },
+        )
+    
+        data = bootstrap.json()
+        assert "access_token" in data, (
+            f"Bootstrap response no access token, amigo: {data}"
+        )
+
+        token = data["access_token"]
+        c.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+    
         yield c
 
 
@@ -249,13 +272,15 @@ def test_stream_report_placeholder_gate_without_allow_stub(client, monkeypatch):
     assert set(os.listdir(settings.report_dir)) - before == set()
 
 
-def test_chat_report_engagement_not_found_404():
-    from server.app import app as server_app
-
-    with TestClient(server_app) as client:
-        resp = client.post("/chat", json={"engagement_id": "nonexistent", "message": "generate a report"})
-        assert resp.status_code == 404
-
+def test_chat_report_engagement_not_found_404(client):
+    resp = client.post(
+        "/chat",
+        json={
+            "engagement_id": "nonexistent",
+            "message": "generate a report",
+        },
+    )
+    assert resp.status_code == 404
 
 def test_invalid_report_format_via_chat_returns_400(client):
     eng = _make_engagement(client, "Chat Export Co", "Bad Fmt")

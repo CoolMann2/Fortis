@@ -42,9 +42,9 @@ class CommandRequest(BaseModel):
 
 
 @api.post("/command")
-async def command(req: CommandRequest):
+async def command(req: CommandRequest, user: dict = Depends(get_current_user), ):
     """Slash-command passthrough from the UI (also usable headless)."""
-    reply = orch.handle_command(req.text)
+    reply = orch.handle_command(req.text, user)
     if reply is None:
         raise HTTPException(400, "Not a recognized command. Try /engagements, /new-engagement, /use, /whoami, /close-engagement.")
     return {"text": reply}
@@ -103,7 +103,7 @@ async def model_download_progress(user: dict = Depends(get_current_user)):
 
 
 @api.get("/report/progress")
-async def report_progress():
+async def report_progress(user: dict = Depends(get_current_user)):
     from core import progress
     return progress.snapshot()
 
@@ -165,7 +165,7 @@ class OpenExternalRequest(BaseModel):
 
 
 @api.post("/open-external")
-async def open_external(req: OpenExternalRequest):
+async def open_external(req: OpenExternalRequest, user: dict = Depends(get_current_user), ):
     url = req.url.strip()
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
@@ -175,7 +175,7 @@ async def open_external(req: OpenExternalRequest):
 
 
 @api.post("/open-path")
-async def open_path(req: dict):
+async def open_path(req: dict, user: dict = Depends(get_current_user), ):
     path = req.get("path", "")
     if not path or not os.path.exists(path):
         raise HTTPException(404, "Path not found")
@@ -192,7 +192,7 @@ async def open_path(req: dict):
 
 
 @api.post("/reports/open-folder")
-async def open_reports_folder():
+async def open_reports_folder(user: dict = Depends(get_current_user)):
     try:
         if sys.platform == "win32":
             os.startfile(os.path.normpath(settings.report_dir))  # type: ignore[attr-defined]

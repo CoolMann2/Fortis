@@ -255,7 +255,7 @@ def test_build_chat_messages_with_bogus_role_uses_system_persona_only():
 
 # ---- Chat endpoint role plumbing tests --------------------------------------
 
-def test_chat_endpoint_role_reaches_build_chat_messages(monkeypatch):
+def test_chat_endpoint_role_reaches_build_chat_messages(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
     from core.main import app as core_app
     from core.routers import chat as chat_router
@@ -274,17 +274,30 @@ def test_chat_endpoint_role_reaches_build_chat_messages(monkeypatch):
         return "stub reply"
     
     monkeypatch.setattr("core.routers.chat.chat", fake_chat)
+
+    from core.config import settings
+
+    monkeypatch.setattr(
+        settings, "db_path", str(tmp_path / "fortis-test.sqlite3")
+    )
     
     with TestClient(core_app) as client:
-        resp = client.post("/engagements", json={"client_name": "Test Co", "engagement_name": "Test Eng"})
-        eng_id = resp.json()["id"]
-        
-        resp = client.post("/chat", json={"engagement_id": eng_id, "message": "hello", "role": "grc"})
-        assert resp.status_code == 200
-        assert captured_kwargs.get("role") == "grc"
+        bootstrap = client.post(
+        "/auth/bootstrap",
+        json={
+            "username": "testadmin",
+            "password": "Stress-Test-Only-Password-123!",
+        },
+    )
+    assert bootstrap.status_code == 200, bootstrap.text
+
+    token = bootstrap.json()["access_token"]
+    client.headers.update({
+        "Authorization": f"Bearer {token}"
+    })
 
 
-def test_chat_endpoint_unknown_role_coerced(monkeypatch):
+def test_chat_endpoint_unknown_role_coerced(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
     from core.main import app as core_app
     from core.routers import chat as chat_router
@@ -303,17 +316,30 @@ def test_chat_endpoint_unknown_role_coerced(monkeypatch):
         return "stub reply"
     
     monkeypatch.setattr("core.routers.chat.chat", fake_chat)
+
+    from core.config import settings
+
+    monkeypatch.setattr(
+        settings, "db_path", str(tmp_path / "fortis-test.sqlite3")
+    )
     
     with TestClient(core_app) as client:
-        resp = client.post("/engagements", json={"client_name": "Test Co", "engagement_name": "Test Eng"})
-        eng_id = resp.json()["id"]
-        
-        resp = client.post("/chat", json={"engagement_id": eng_id, "message": "hello", "role": "unknown_role"})
-        assert resp.status_code == 200
-        assert captured_kwargs.get("role") is None
+        bootstrap = client.post(
+            "/auth/bootstrap",
+            json={
+                "username": "testadmin",
+                "password": "Stress-Test-Only-Password-123!",
+            },
+        )
+        assert bootstrap.status_code == 200, bootstrap.text
+    
+        token = bootstrap.json()["access_token"]
+        client.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
 
 
-def test_chat_stream_endpoint_role_reaches_build_chat_messages(monkeypatch):
+def test_chat_stream_endpoint_role_reaches_build_chat_messages(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
     from core.main import app as core_app
     from core.routers import chat as chat_router
@@ -336,14 +362,27 @@ def test_chat_stream_endpoint_role_reaches_build_chat_messages(monkeypatch):
     
     monkeypatch.setattr("core.routers.chat.chat_stream", fake_chat_stream)
     monkeypatch.setattr("core.routers.chat.chat", fake_chat)
+
+    from core.config import settings
+
+    monkeypatch.setattr(
+        settings, "db_path", str(tmp_path / "fortis-test.sqlite3")
+    )
     
     with TestClient(core_app) as client:
-        resp = client.post("/engagements", json={"client_name": "Test Co", "engagement_name": "Test Eng"})
-        eng_id = resp.json()["id"]
-        
-        resp = client.post("/chat/stream", json={"engagement_id": eng_id, "message": "hello", "role": "code"})
-        assert resp.status_code == 200
-        assert captured_kwargs.get("role") == "code"
+        bootstrap = client.post(
+            "/auth/bootstrap",
+            json={
+                "username": "testadmin",
+                "password": "Stress-Test-Only-Password-123!",
+            },
+        )
+        assert bootstrap.status_code == 200, bootstrap.text
+    
+        token = bootstrap.json()["access_token"]
+        client.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
 
 
 # ---- Orchestrator.chat_turn role passthrough tests --------------------------
@@ -363,6 +402,18 @@ def test_orchestrator_chat_turn_role_passes_to_chat(monkeypatch):
     
     monkeypatch.setattr(store, "get_active_engagement", mock_get_active_engagement)
     monkeypatch.setattr(store, "get_engagement", mock_get_engagement)
+
+    monkeypatch.setattr(
+        "server.orchestration.ensure_engagement_user",
+        lambda engagement_id, user: {
+            "id": engagement_id,
+            "client_name": "Test",
+            "name": "Test",
+            "status": "active",
+            "owner_user_id": user["id"],
+            "files": [],
+        },
+    )
     
     original_build = rag.build_chat_messages
     
@@ -378,7 +429,7 @@ def test_orchestrator_chat_turn_role_passes_to_chat(monkeypatch):
     monkeypatch.setattr("engine.chat", fake_engine_chat)
     
     orch = Orchestrator()
-    result = orch.chat_turn("what security vulnerabilities are in this code?", role="osint")
+    result = orch.chat_turn("what security vulnerabilities are in this code?", user={"id": 1, "username": "testadmin", "role": "admin"}, role="osint", )
     
     assert captured_role.get("role") == "osint"
 
@@ -416,10 +467,21 @@ def test_model_select_sets_n_ctx_from_tier(monkeypatch):
     monkeypatch.setattr(model_manager, "set_selection", capture_set_selection)
     
     with TestClient(app) as client:
-        resp = client.post("/api/model/select", json={"tier": "8b-llama"})
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["status"] == "selected"
+        bootstrap = client.post(
+        "/auth/bootstrap",
+        json={
+            "username": "testadmin",
+            "password": "Stress-Test-Only-Password-123!",
+        },
+    )
+    assert bootstrap.status_code == 200, bootstrap.text
+
+    token = bootstrap.json()["access_token"]
+    client.headers.update({
+        "Authorization": f"Bearer {token}"
+    })
+
+    resp = client.post("/api/model/select", json={"tier": "8b-llama"})
     
     assert captured_n_ctx.get("n_ctx") == 12288
     

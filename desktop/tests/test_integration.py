@@ -91,14 +91,60 @@ def stub_llm(monkeypatch, call_log):
 
 
 @pytest.fixture
-def client():
-    with TestClient(core_app) as c:
+def client(tmp_path, monkeypatch):
+    from core.config import settings
+    from server.app import app as server_app
+    
+    monkeypatch.setattr(
+        settings, "db_path", str(tmp_path / "fortis-test.splite3")
+    )
+    
+    with TestClient(server_app) as c:
+        bootstrap = c.post(
+            "auth/bootstrap",
+             json = {
+                "username": "testadmin",
+            "password": "fartslol1000"
+            },
+        )
+    
+        data = bootstrap.json()
+        assert "access_token" in data, (
+            f"Bootstrap response no access token, amigo: {data}"
+        )
+
+        token = data["access_token"]
+        c.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+    
         yield c
 
 
 @pytest.fixture
-def server_client():
+def server_client(tmp_path, monkeypatch):
+    from core.config import settings
+
+    monkeypatch.setattr(
+        settings, "db_path", str(tmp_path / "fortis-server-test.sqlite3")
+    )
+
     with TestClient(server_app) as c:
+        bootstrap = c.post(
+            "/auth/bootstrap",
+            json = {
+                "username": "testadmin",
+                "password": "fartslol1000",
+            },
+        )
+
+        assert bootstrap.status_code == 200, bootstrap.text
+
+        token = bootstrap.json()["access_token"]
+        c.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+
         yield c
 
 
@@ -147,22 +193,26 @@ def test_active_engagement_persists_per_user(client):
     ).json()
 
     set_resp = client.post(
-        "/engagements/active", json={"user_id": "user-42", "engagement_id": eng["id"]}
+        "/engagements/active", json={"engagement_id": eng["id"]},
     )
     assert set_resp.status_code == 200
 
-    get_resp = client.get("/engagements/active/user-42")
-    assert get_resp.status_code == 200
-    assert get_resp.json()["id"] == eng["id"]
+    current_user = client.get("/auth/me")
+    assert current_user.status_code == 200
+    user_id = current_user.json()["id"]
 
-    # A different user has no active engagement of their own
+    get_resp = client.get(f"/engagements/active/{user_id}")
+    assert get_resp.status_code == 200
+    assert get_resp.json()["id"]  == eng["id"]
+
+    #Other ids can't access this engagement
     other = client.get("/engagements/active/someone-else")
     assert other.status_code == 404
 
 
 def test_activate_nonexistent_engagement_404s(client):
     resp = client.post(
-        "/engagements/active", json={"user_id": "user-1", "engagement_id": "does-not-exist"}
+        "/engagements/active", json={"engagement_id": "does-not-exist"},
     )
     assert resp.status_code == 404
 
@@ -363,16 +413,28 @@ def test_delete_engagement(client):
 
 def test_clear_active_engagement(client):
     eng = client.post(
-        "/engagements", json={"client_name": "Clear Active Co", "engagement_name": "Test"}
+        "/engagements",
+        json={
+            "client_name": "Clear Active Co",
+            "engagement_name": "Test",
+        },
     ).json()
-    client.post("/engagements/active", json={"user_id": "user-99", "engagement_id": eng["id"]})
-    
-    resp = client.delete("/engagements/active/user-99")
-    assert resp.status_code == 200
-    
-    get_resp = client.get("/engagements/active/user-99")
-    assert get_resp.status_code == 404
 
+    current_user = client.get("/auth/me")
+    assert current_user.status_code == 200
+    user_id = current_user.json()["id"]
+
+    set_resp = client.post(
+        "/engagements/active",
+        json={"engagement_id": eng["id"]},
+    )
+    assert set_resp.status_code == 200
+
+    resp = client.delete(f"/engagements/active/{user_id}")
+    assert resp.status_code == 200
+
+    get_resp = client.get(f"/engagements/active/{user_id}")
+    assert get_resp.status_code == 404
 
 # ---- Upload rejection paths ---------------------------------------------
 

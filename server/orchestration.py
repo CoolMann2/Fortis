@@ -11,8 +11,11 @@ import os
 import re
 from typing import Dict, List, Optional
 
+from fastapi import HTTPException
 from core import store, vectorstore, rag
 from core.config import settings
+from core.security import ensure_engagement_user
+from core.security_store import assign_engagement_owner
 from core.ingestion import extract_text, chunk_text_enriched
 from core.report_intent import (
     detect_report_request,
@@ -24,8 +27,6 @@ from core.routers.chat import run_structured_turn
 from core.routers.report import generate_report_result
 from core.structured import detect_structured_output_request
 import engine
-
-_LOCAL_USER = "local"
 
 _CYBERSECURITY_KEYWORDS = [
     r"\b(security|cyber(?:security)?|infosec|application\s*security|appsec)\b",
@@ -94,71 +95,87 @@ class Orchestrator:
 
     # ---- engagement helpers (direct store calls, no HTTP) -------------------
 
-    def active_engagement(self) -> Optional[Dict]:
-        eng = store.get_active_engagement(_LOCAL_USER)
-        if eng:
-            eng = dict(eng)
-            eng["files"] = vectorstore.list_engagement_files(eng["id"])
+    def active_engagement(self, user: dict) -> Optional[Dict]:
+        user_key = str(user["id"])
+        eng = store.get_active_engagement(user_key)
+        if not eng:
+            return None
+
+        eng = ensure_engagement_user(eng["id"], user)
+        eng = dict(eng)
+        eng["files"] = vectorstore.list_engagement_files(eng["id"])
         return eng
 
-    def create_engagement(self, client_name: str, engagement_name: str, notes: str = "") -> Dict:
+    def create_engagement(self, client_name: str, engagement_name: str, user: dict, notes: str = "", ) -> Dict:
         eng = store.create_engagement(client_name, engagement_name, notes)
-        store.set_active_engagement(_LOCAL_USER, eng["id"])
-        return eng
+        assign_engagement_owner(eng["id"], user["id"])
+        eng = ensure_engagement_user(eng["id"], user)
+        store.set_active_engagement(str(user["id"]), eng["id"])
+        return store.get_engagement(eng["id"])
 
-    def activate(self, engagement_id: str) -> Dict:
-        if not store.get_engagement(engagement_id):
-            raise KeyError(engagement_id)
-        store.set_active_engagement(_LOCAL_USER, engagement_id)
-        return store.get_engagement(engagement_id)
+    def activate(self, engagement_id: str, user: dict) -> Dict:
+        eng = ensure_engagement_user(engagement_id, user)
+        store.set_active_engagement(str(user["id"]), engagement_id)
+        return eng
 
     # ---- slash commands ------------------------------------------------------
 
-    def handle_command(self, text: str) -> Optional[str]:
+    def handle_command(self, text: str, user: dict) -> Optional[str]:
         t = text.strip()
         low = t.lower()
         if low.startswith("/engagements"):
-            return self._list_engagements()
+            return self._list_engagements(user)
         if low.startswith("/new-engagement"):
-            return self._create_engagement_cmd(t[len("/new-engagement"):])
+            return self._create_engagement_cmd(t[len("/new-engagement"):], user)
         if low.startswith("/use"):
             m = re.match(r"/use\s+(\S+)", t, re.IGNORECASE)
             if not m:
                 return "Usage: `/use <engagement_id>` — see `/engagements` for IDs."
             try:
-                eng = self.activate(m.group(1))
-            except KeyError:
+                eng = self.activate(m.group(1), user)
+            except (KeyError, HTTPException) as exc:
+                if isinstance(exc, HTTPException) and exc.status_code != 404:
+                    raise
                 return f"No engagement with ID `{m.group(1)}`. See `/engagements`."
             return f"Switched to **{eng['client_name']} — {eng['name']}**."
         if low.startswith("/whoami"):
-            return self._whoami()
+            return self._whoami(user)
         if low.startswith("/close-engagement"):
-            return self._close_active()
+            return self._close_active(user)
         if low.startswith("/report"):
-            return self._report_cmd(t[len("/report"):])
+            return self._report_cmd(t[len("/report"):], user)
         return None
 
-    def _report_cmd(self, body: str) -> str:
+    def _report_cmd(self, body: str, user: dict) -> str:
         parts = body.strip().split()
         fmt = (parts[0].lower() if parts else "docx")
+
         if fmt in ("pptx", "powerpoint"):
             fmt = "pptx"
+
         if fmt not in ("docx", "pptx", "pdf"):
             fmt = "docx"
-        eng = self.active_engagement()
+
+        eng = self.active_engagement(user)
         if not eng:
             return "No active engagement. Use `/new-engagement Client :: Name` or the + button."
+        
         if _is_stub_backend():
             from core.report_intent import chat_stub_gate_reply
-
             return chat_stub_gate_reply()
+        
         result = self.generate_report_download(eng["id"], fmt)
         if "error" in result:
             return f"Report generation failed: {result['error']}"
+        
         return format_report_reply(result, _is_stub_backend())
 
-    def _list_engagements(self) -> str:
+    def _list_engagements(self, user: dict) -> str:
         engagements = store.list_engagements()
+
+        if user["role"] != "admin":
+            engagements = [ e for e in engagements if e.get("owner_user_id") == user["id"]]
+
         if not engagements:
             return "No engagements yet. Create one with `/new-engagement Client Name :: Engagement Name` or the + button."
         lines = ["**Clients & engagements:**"]
@@ -167,20 +184,20 @@ class Orchestrator:
         lines.append("\nSwitch with `/use <engagement_id>`.")
         return "\n".join(lines)
 
-    def _create_engagement_cmd(self, body: str) -> str:
+    def _create_engagement_cmd(self, body: str, user: dict) -> str:
         parts = [p.strip() for p in body.split("::")]
         if len(parts) < 2 or not parts[0] or not parts[1]:
             return (
                 "Usage: `/new-engagement Client Name :: Engagement Name [:: notes]`\n\n"
                 "Example: `/new-engagement Acme Corp :: Q3 2026 Config Review`"
             )
-        eng = self.create_engagement(parts[0], parts[1], parts[2] if len(parts) > 2 else "")
+        eng = self.create_engagement(parts[0], parts[1], user, parts[2] if len(parts) > 2 else "")
         client = store.get_engagement(eng["id"])["client_name"]
         return f"Created and activated **{client} — {eng['name']}** (`{eng['id']}`)."
 
 
-    def _whoami(self) -> str:
-        eng = self.active_engagement()
+    def _whoami(self, user: dict) -> str:
+        eng = self.active_engagement(user)
         if not eng:
             return "No active engagement. Use `/new-engagement Client :: Name` or the + button."
         files = eng.get("files") or []
@@ -191,8 +208,8 @@ class Orchestrator:
             f"- Documents uploaded: {files_line}"
         )
 
-    def _close_active(self) -> str:
-        eng = self.active_engagement()
+    def _close_active(self, user: dict) -> str:
+        eng = self.active_engagement(user)
         if not eng:
             return "No active engagement to close."
         store.set_engagement_status(eng["id"], "closed")
@@ -219,15 +236,16 @@ class Orchestrator:
     def chat_turn(
         self,
         user_text: str,
+        user: dict,
         history: List[Dict[str, str]] = None,
         attachment_paths: List[str] = None,
         role: Optional[str] = None,
     ) -> Dict:
-        command = self.handle_command(user_text)
+        command = self.handle_command(user_text, user)
         if command is not None:
             return {"kind": "command", "text": command}
 
-        engagement = self.active_engagement()
+        engagement = self.active_engagement(user)
         if not engagement:
             return {
                 "kind": "no_engagement",

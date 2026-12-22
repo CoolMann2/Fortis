@@ -366,12 +366,33 @@ def test_model_status_works_without_llama_cpp(engine_state, monkeypatch):
 
 # ---- /api/model/status contract ----------------------------------------------
 
-def test_model_status_endpoint_exposes_hardware_fields():
+def test_model_status_endpoint_exposes_hardware_fields(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
+    from core.config import settings
     from server.app import app as server_app
 
+    monkeypatch.setattr(
+        settings, "db_path", str(tmp_path / "fortis-test.sqlite3")
+    )
+
     with TestClient(server_app) as client:
+        bootstrap = client.post(
+            "/auth/bootstrap",
+            json = {
+                "username": "testadmin",
+                "password": "fartslol1000"
+            },
+        )
+
+        assert bootstrap.status_code == 200, bootstrap.test_auto_gpu_layers_explicit_override_wins
+
+        token = bootstrap.json()["access_token"]
+        client.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+
         resp = client.get("/api/model/status")
+
     assert resp.status_code == 200
     data = resp.json()
     hw = data["hardware"]

@@ -94,8 +94,29 @@ def stub_llm(monkeypatch, call_log):
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    from core.config import settings
+    
+    monkeypatch.setattr(
+        settings, "db_path", str(tmp_path / "fortis-server-test.sqlite3")
+    )
+    
     with TestClient(core_app) as c:
+        bootstrap = c.post(
+            "/auth/bootstrap",
+             json = {
+                "username": "testadmin",
+                 "password": "fartslol1000",
+            },
+        )
+    
+        assert bootstrap.status_code == 200, bootstrap.text
+    
+        token = bootstrap.json()["access_token"]
+        c.headers.update({
+        "Authorization": f"Bearer {token}"
+        })
+    
         yield c
 
 

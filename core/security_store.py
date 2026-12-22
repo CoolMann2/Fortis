@@ -261,9 +261,17 @@ def list_audit_events(limit: int = 100) -> list[Dict[str, Any]]:
     limit = max(1, min(int(limit), 500))
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT id,user_id,username_snapshot,action,target_type,target_id,outcome,details_json,created_at"
-            "FROM fortis_audit_events ORDER BY id DESC LIMIT ?", (limit,)
+            """
+            SELECT id, user_id, username_snapshot, action,
+                   target_type, target_id, outcome,
+                   details_json, created_at
+            FROM fortis_audit_events
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,)
         ).fetchall()
+
         result = []
         for row in rows:
             item = dict(row)
@@ -273,6 +281,7 @@ def list_audit_events(limit: int = 100) -> list[Dict[str, Any]]:
                 item["details"] = {}
                 item.pop("details_json", None)
             result.append(item)
+
         return result
 def cleanup_expired_sessions() -> int:
     with _connect() as conn:

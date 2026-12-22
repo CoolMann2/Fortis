@@ -46,11 +46,35 @@ def stub_llm(monkeypatch):
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    from core.config import settings
     from server.app import app as server_app
 
+    monkeypatch.setattr(
+        settings, "db_path", str(tmp_path / "fortis-test.splite3")
+    )
+
     with TestClient(server_app) as c:
+        bootstrap = c.post(
+            "auth/bootstrap",
+            json = {
+                "username": "testadmin",
+                "password": "fartslol1000"
+            },
+        )
+
+        data = bootstrap.json()
+        assert "access_token" in data, (
+            f"Bootstrap response no access token, amigo: {data}"
+        )
+
+        token = data["access_token"]
+        c.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+
         yield c
+       
 
 
 def _make_engagement(client: TestClient, client_name: str, name: str) -> dict:
